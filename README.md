@@ -1,10 +1,52 @@
-# agent-codex.nvim · 0.2.0
+# agent-codex.nvim · 0.3.0
 
-The launch component resolves executable paths, arguments
-and environment overrides for the App Server, native CLI and managed daemon.
-The caller owns the process, project directory, requests and editor UI.
+Codex App Server transport for Neovim. The Workbench integration and the
+minimal Agent API 1 adapter share a stdio client, launch resolver and turn
+request encoder. Loading the plugin installs no UI, commands or keymaps.
 
-## Install and use
+## Minimal conversation
+
+Install [agent.nvim](https://github.com/oscrlet/agent.nvim) 0.2.0 and this
+plugin on the runtimepath. Use a trusted launch profile and an absolute
+project directory. The host supplies stable project and conversation IDs.
+
+```lua
+local app = require("agent").setup({
+  adapters = { codex = require("agent_codex") },
+  profiles = { work = { adapter = "codex", domain = "my-account", executable = "codex" } },
+})
+local ref = assert(app:open({
+  profile = "work", project = "project-1", cwd = vim.uv.cwd(), id = "conversation-1",
+}))
+local unsubscribe = app:subscribe(ref, function()
+  local view = app:view(ref)
+  -- Render from view.status, view.messages and app:pending() in the host.
+end)
+-- Only submit in response to explicit user intent.
+local operation = assert(app:submit(ref, { revision = 1, parts = { { kind = "text", text = "Hello" } } }))
+```
+
+- A project and backend profile share a connection. The first submit creates
+  a thread. Further submissions continue it. After disconnect, the same app
+  can resume a finished thread after verifying its ID and working directory.
+- Submission is confirmed by a start response or a matching user message
+  client ID. An uncertain submission blocks further sends. No automatic retry.
+  A stream snapshot conflicting with received text invalidates only its turn.
+- For command and file approvals, render the complete prompt and offered
+  choices. Pass a user-selected decision to `app:reply(item.id, choice)`.
+  Other server requests receive an unsupported-method error. The full
+  Workbench plugin owns questionnaires, history, tools and rich input.
+- `app:interrupt(ref)` targets the active turn. Wait for its terminal event.
+  `app:disconnect(ref)` closes the shared connection and expires its pending
+  requests. Use the returned unsubscribe function to remove one view.
+- The minimal path and the full Workbench use separate clients. Choose one
+  owner for each conversation. No incoming message is forwarded between them.
+
+## Transport and launch profiles
+
+`agent_codex.rpc.new(opts)` owns a lazy stdio job and request timers.
+`agent_codex.turn` encodes start, steer and interrupt calls and classifies
+responses. Both are usable from the Workbench without loading agent.nvim.
 
 Place this checkout on Neovim's runtimepath or register it as a local plugin.
 The resolver requires Neovim 0.10+ with Lua support. It has no other plugin
@@ -47,9 +89,15 @@ absolute test path from any other working directory.
 
 ```sh
 nvim --headless -u NONE -i NONE -l tests/launch.lua
+nvim --headless -u NONE -i NONE -l tests/turn.lua
+nvim --headless -u NONE -i NONE -l tests/adapter.lua
 ```
 
-The test creates two temporary programs named `codex`. It exercises both
+The adapter test uses an isolated Neovim subprocess as the stdio peer.
+Set `NVIM_PLUGIN_DEV_AGENT` to the absolute path of agent.nvim if it is
+neither on the runtimepath nor in a sibling checkout.
+
+The launch test creates two temporary programs named `codex`. It exercises both
 programs, a legacy wrapper, a changed PATH, invalid inputs, model argument
 boundaries, environment isolation and removal of the selected executable.
 It requires no Codex installation, service, account or network access.
@@ -92,3 +140,5 @@ matched Workspaces. A missing archive or unsafe subdirectory returns
 
 Run the synthetic inventory tests in a temporary tree with
 `nvim --headless -u NONE -i NONE -l tests/legacy.lua`.
+
+See [offline project relocation](docs/RELOCATE.md) for the preview, import and rollback workflow.
