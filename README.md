@@ -29,6 +29,8 @@ local version = assert(resolve("daemon", "version"))
   `nil, reason`. Create a new resolver after changing the profile or PATH.
 - The result is a fresh `{ command = argv, env = overrides }` table. Use the
   argv array directly and set the working directory through the process API.
+  Environment overrides must map string keys to string values. A child PATH
+  override does not participate in resolving the executable.
   The resolver never reads a project file or modifies the editor environment.
   Pass only trusted settings. Keep credential values out of logs.
 - Daemon actions are `version`, `start`, `restart` and `stop`. The caller

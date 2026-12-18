@@ -70,6 +70,12 @@ local function tests()
   end
   assert(not launch.new({ executable = direct, command = wrapper })("server"))
   assert(not launch.new({ cli_executable = direct })("cli"))
+  assert(not launch.new({ model = false })("server"))
+  for _, bad in ipairs({ false, { true }, { X = true }, { ["X="] = "value" }, { X = "bad\0" } }) do
+    assert(not launch.new({ env = bad })("server"))
+  end
+  local child = launch.new({ env = { PATH = "/missing" } })
+  assert(assert(child("cli")).command[1] == direct)
 end
 
 local ok, reason = xpcall(tests, debug.traceback)

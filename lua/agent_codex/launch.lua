@@ -33,7 +33,17 @@ local function program(cache, name)
 end
 
 function M.new(opts)
-  opts = opts or {}
+  if opts == nil then opts = {} end
+  if type(opts) ~= "table" then return invalid("Expected a Codex profile") end
+  if opts.env ~= nil then
+    if type(opts.env) ~= "table" then return invalid("Expected environment overrides") end
+    for key, value in pairs(opts.env) do
+      if type(key) ~= "string" or key == "" or key:find("[=%z]")
+        or type(value) ~= "string" or value:find("%z") then
+        return invalid("Invalid Codex environment override")
+      end
+    end
+  end
   local server = opts.executable
   local cli, args
   if opts.command ~= nil then
@@ -57,7 +67,7 @@ function M.new(opts)
     if server == nil then server = "codex" end
     cli = server
     args = { "app-server", "--listen", "stdio://" }
-    if opts.model and opts.model ~= "" then
+    if opts.model ~= nil and opts.model ~= "" then
       if type(opts.model) ~= "string" then return invalid("Expected a Codex model name") end
       vim.list_extend(args, { "-c", "model=" .. vim.json.encode(opts.model) })
     end
