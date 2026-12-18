@@ -1,6 +1,6 @@
-# agent-codex.nvim · 0.1.0
+# agent-codex.nvim · 0.2.0
 
-This first component of the Codex adapter resolves executable paths, arguments
+The launch component resolves executable paths, arguments
 and environment overrides for the App Server, native CLI and managed daemon.
 The caller owns the process, project directory, requests and editor UI.
 
@@ -53,3 +53,42 @@ The test creates two temporary programs named `codex`. It exercises both
 programs, a legacy wrapper, a changed PATH, invalid inputs, model argument
 boundaries, environment isolation and removal of the selected executable.
 It requires no Codex installation, service, account or network access.
+
+## Read-only inventory of a legacy backup
+
+Run from this checkout against a trusted offline copy of the old
+`codex-workbench` directory. Pass the exact original Workspace names.
+The example prints counts only.
+
+```sh
+ARCHIVE="/absolute/path/to/copy/codex-workbench" \
+  nvim --headless -u NONE -i NONE --cmd 'set runtimepath^=.' \
+  +'lua local report = assert(require("agent_codex.legacy").inspect(vim.env.ARCHIVE, {"A", "B"})); print(report.complete, #report.sessions, #report.documents, #report.presets)' +q
+```
+
+`inspect(dir, names)` requires an absolute directory. It never discovers live
+data, runs Codex or writes files. It reads only selected legacy session JSON
+indexes, enumerates regular hashed snapshot and preset filenames, and ignores
+backup and temporary files. The root strings in those indexes are used exactly
+as saved, even after moving a project. It never opens the projects themselves.
+Document and preset contents remain unread.
+
+The returned `sessions`, `documents` and `presets` lists contain filenames,
+status and known references. Treat the original roots, local keys and
+Workspace names as private metadata. Shared documents appear once with all
+matched Workspaces. A missing archive or unsafe subdirectory returns
+`nil, reason`.
+
+- `present` means a matching file exists. Snapshot bodies are not validated.
+- `missing` means an index references a snapshot or project preset file
+  that is absent. Presets and local snapshots can be optional.
+- `invalid` marks an unreadable or malformed selected index, and `unsafe`
+  marks an entry that is not a regular file.
+- `complete` means the supplied names cover all available session indexes,
+  each requested index parsed, and the sessions directory exists. Only then
+  can a file without references be marked `orphan`. Otherwise unassociated
+  files are `unmapped`. Orphan status only describes these indexes and never
+  implies the file is safe to delete.
+
+Run the synthetic inventory tests in a temporary tree with
+`nvim --headless -u NONE -i NONE -l tests/legacy.lua`.
